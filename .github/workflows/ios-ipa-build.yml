@@ -37,10 +37,10 @@ jobs:
           app=build/ios/iphoneos/Runner.app
           test -d "$app"
           exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
-          lipo -verify_arch arm64 "$app/$exe"
+          xcrun lipo "$app/$exe" -verify_arch arm64
           /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$app/Info.plist" || xcrun vtool -show-build "$app/$exe"
           ditto "$app" "$RUNNER_TEMP/ipa/Payload/Runner.app"
           cd "$RUNNER_TEMP/ipa"
           zip -qry SimpleLive-unsigned.ipa Payload
