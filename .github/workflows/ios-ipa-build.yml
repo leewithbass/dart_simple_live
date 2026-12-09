@@ -1,0 +1,55 @@
+name: Build unsigned iOS IPA
+
+on:
+  push:
+    branches: [build/simple-live-ios-ipa]
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Flutter 3.38.9
+        shell: bash
+        run: |
+          git clone --depth 1 --branch 3.38.9 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Build unsigned device app
+        working-directory: simple_live_app
+        shell: bash
+        run: |
+          xcodebuild -version
+          pod --version
+          flutter --version
+          flutter pub get
+          flutter build ios --release --no-codesign
+      - name: Package and verify IPA
+        working-directory: simple_live_app
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          app=build/ios/iphoneos/Runner.app
+          test -d "$app"
+          exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
+          lipo -verify_arch arm64 "$app/$exe"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$app/Info.plist"
+          ditto "$app" "$RUNNER_TEMP/ipa/Payload/Runner.app"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry SimpleLive-unsigned.ipa Payload
+          unzip -tq SimpleLive-unsigned.ipa
+          shasum -a 256 SimpleLive-unsigned.ipa | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload temporary IPA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: SimpleLive-iOS-unsigned
+          path: ${{ runner.temp }}/ipa/SimpleLive-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
